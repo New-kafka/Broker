@@ -1,22 +1,25 @@
 GO_VARS := CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GO111MODULE=on
 
-.PHONY: resolve
+.PHONY: resolve test lint build run
+
 resolve:
 	@echo "Resolving dependencies..."
 	$(GO_VARS) go mod tidy
 	$(GO_VARS) go mod vendor
 
-.PHONY: test
+# DB-backed tests run only when TEST_DATABASE_URL is set (see README).
 test:
 	@echo "Running tests..."
 	@go test -v ./...
 
-.PHONY: build
+lint:
+	@echo "Vetting..."
+	@go vet ./...
+
 build:
 	@echo "Building..."
 	$(GO_VARS) go build -mod=vendor -a -o bin/broker ./cmd/main.go
 
-.PHONY: run
 run:
 	@echo "Running..."
 	@./bin/broker
