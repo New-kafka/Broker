@@ -1,27 +1,33 @@
-version: '3.8'
+# Standalone single-broker stack for development.
+# The broker is on an internal network and is NOT published to the host.
+# To call it from the host, use `docker compose exec` or go through the zookeeper stack.
 
 services:
   broker:
-    image: broker:latest
-    container_name: broker
-    ports:
-      - "8080:8080"
+    image: ghcr.io/new-kafka/broker:${QMS_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      # Overrides postgres.password from config/config.yml.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      API_KEY: ${BROKER_API_KEY:-}
     healthcheck:
-      test: curl --fail http://localhost:8080/healthz || exit 1
-      interval: 1m
-      timeout: 30s
-      retries: 3
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     depends_on:
       postgres-broker:
         condition: service_healthy
+    networks:
+      - qms
 
   postgres-broker:
     image: postgres:13
-    container_name: "postgres-broker"
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: "postgres"
-      POSTGRES_PASSWORD: "postgres"
-      POSTGRES_DB: "postgres"
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
     volumes:
       - ./data:/var/lib/postgresql/data
     healthcheck:
@@ -29,3 +35,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - qms
+
+networks:
+  qms:
+    internal: true

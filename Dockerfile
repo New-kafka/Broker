@@ -1,11 +1,29 @@
-FROM ubuntu:20.04
-RUN apt-get -y update && \
-    apt-get install -y build-essential && \
-    apt-get -y install curl
+# Build stage: static binary, no cgo.
+FROM golang:1.22-alpine AS build
+WORKDIR /src
+
+ENV CGO_ENABLED=0 \
+    GOFLAGS=-mod=mod
+
+# Dependencies first for layer caching.
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN go build -trimpath -ldflags="-s -w" -o /out/broker ./cmd/main.go
+
+# Runtime stage.
+FROM alpine:3.20
+
+RUN apk add --no-cache curl ca-certificates tzdata \
+    && addgroup -S app \
+    && adduser -S -G app app
 
 WORKDIR /app
-COPY ./bin/broker ./broker
-COPY ./config/config.yml ./config/config.yml
+COPY --from=build /out/broker /app/broker
+COPY config/config.yml /app/config/config.yml
+
+USER app
 EXPOSE 8080
 
 ENTRYPOINT ["/app/broker"]
